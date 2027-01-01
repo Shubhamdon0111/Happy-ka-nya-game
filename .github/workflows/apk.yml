@@ -1,0 +1,52 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Unpack build kit
+        run: |
+          if [ ! -f ride-apk-kit.zip ]; then
+            echo "::error::ride-apk-kit.zip was not found in the top folder of the repository"
+            exit 1
+          fi
+          rm -rf build-kit
+          unzip -q ride-apk-kit.zip -d build-kit
+          test -f build-kit/app/src/main/assets/game/index.html
+          chmod +x build-kit/gradlew
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
+
+      - name: Set up Gradle (also validates the wrapper jar)
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Build debug APK
+        working-directory: build-kit
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: RideAcrossIndia-debug
+          path: build-kit/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
